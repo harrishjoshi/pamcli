@@ -19,7 +19,9 @@ from pam_cli.config import (
     ACCOUNT_NAME_CELL_SELECTOR,
     DEFAULT_ACCESS,
     DIRECTORY_CELL_SELECTOR,
+    FALLBACK_ACCOUNT_CATEGORY,
     GRID_ROW_SELECTOR,
+    MAIN_ACCOUNT_CATEGORY,
 )
 from pam_cli.environments import EnvironmentConfig, IPTarget, parse_ip_list
 from pam_cli.logging_setup import printable
@@ -36,7 +38,16 @@ def open_directory_linked_accounts(page: Page, timeout_ms: int) -> None:
     logger.debug("Opening Accounts > Directory Linked Accounts")
     page.get_by_role("tab", name="Accounts", exact=True).click(timeout=timeout_ms)
     # Match the button, not the text: the grid's heading uses the same words.
-    page.get_by_role("button", name="Directory Linked Accounts", exact=True).click(
+    page.get_by_role("button", name=MAIN_ACCOUNT_CATEGORY, exact=True).click(
+        timeout=timeout_ms
+    )
+
+
+def open_account_category(page: Page, category: str, timeout_ms: int) -> None:
+    """Show another account category and wait until the portal marks its
+    button as pressed, so the grid isn't searched before it switches."""
+    page.get_by_role("button", name=category, exact=True).click(timeout=timeout_ms)
+    page.get_by_role("button", name=category, exact=True, pressed=True).wait_for(
         timeout=timeout_ms
     )
 
@@ -249,7 +260,6 @@ def _find_account(
     grid = page.locator(GRID_ROW_SELECTOR)
     rows = _rows_for_ip([grid.nth(i) for i in range(row_count)], ip_filter, timeout_ms)
     if not rows:
-        logger.warning("No accounts found for %s, skipping it", ip_filter)
         return None
 
     names = [_account_name(row, timeout_ms) for row in rows]
@@ -280,6 +290,28 @@ def _find_account(
         )
     logger.info("Using account %s for %s", name, ip_filter)
     return name, len(same)
+
+
+def _find_account_in_categories(
+    page: Page, ip: str, account: str | None, fallback_shown: bool, timeout_ms: int
+) -> tuple[tuple[str, int] | None, bool]:
+    """Find the account in the main category, else in the fallback one.
+
+    `fallback_shown` says whether the grid shows the fallback category now.
+    Returns what _find_account found (None if neither category has accounts
+    for the IP) and whether the grid shows the fallback category afterwards."""
+    for use_fallback in (False, True):
+        if use_fallback != fallback_shown:
+            category = (
+                FALLBACK_ACCOUNT_CATEGORY if use_fallback else MAIN_ACCOUNT_CATEGORY
+            )
+            open_account_category(page, category, timeout_ms)
+            fallback_shown = use_fallback
+        found = _find_account(page, ip, account, timeout_ms)
+        if found is not None:
+            return found, fallback_shown
+    logger.warning("No accounts found for %s, skipping it", ip)
+    return None, fallback_shown
 
 
 def _request_account(
@@ -416,11 +448,14 @@ def _request_all(
         return False
 
     results: list[tuple[str, str, str]] = []  # (ip, account, outcome)
+    fallback_shown = False
     for index, target in enumerate(targets, start=1):
         logger.info("Requesting access %d/%d: %s", index, len(targets), target.ip)
         account = target.account if target.account is not None else default_account
         try:
-            found = _find_account(page, target.ip, account, timeout_ms)
+            found, fallback_shown = _find_account_in_categories(
+                page, target.ip, account, fallback_shown, timeout_ms
+            )
             if found is None:
                 results.append((target.ip, "—", "no accounts, skipped"))
                 continue
@@ -448,8 +483,7 @@ def _request_all(
     _print_results(results)
     if all(name == "—" for _, name, _ in results):
         logger.warning(
-            "No accounts found in Directory Linked Accounts for %s — nothing "
-            "was requested.",
+            "No accounts found for %s — nothing was requested.",
             ", ".join(t.ip for t in targets),
         )
         return False

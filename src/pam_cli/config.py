@@ -40,6 +40,11 @@ ACCOUNT_NAME_CELL_SELECTOR = "td[data-column-id='AccountName']"
 DIRECTORY_CELL_SELECTOR = "td[data-column-id='AccountDomainName']"
 ACCESS_CELL_SELECTOR = "td[data-column-id='AccessButton']"
 
+# Account category buttons on the Accounts tab. An IP with no accounts in
+# the main category is looked up in the fallback one.
+MAIN_ACCOUNT_CATEGORY = "Directory Linked Accounts"
+FALLBACK_ACCOUNT_CATEGORY = "Local Accounts"
+
 # The Access dialog's Submit Request tab, which only requests access. Every
 # tab has its own Hours and Reason fields, so searches stay inside this one.
 REQUEST_TAB_NAME = "Submit Request"

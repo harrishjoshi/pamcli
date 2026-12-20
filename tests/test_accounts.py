@@ -90,8 +90,7 @@ class FindAccountTests(unittest.TestCase):
         self.assertEqual((found, clicked), ("app1", True))
 
     def test_skipped_when_no_row_has_exactly_the_ip(self):
-        with self.assertLogs("pam_cli", "WARNING"):
-            found, clicked = self._select([("app", "app 10.0.0.15 Access")])
+        found, clicked = self._select([("app", "app 10.0.0.15 Access")])
         self.assertEqual((found, clicked), (None, False))
 
     def test_refuses_when_grid_shows_no_ips(self):
@@ -531,6 +530,7 @@ class SelectAccountAndAccessTests(unittest.TestCase):
         with (
             patch("sys.stdout", new_callable=io.StringIO) as self.output,
             patch("pam_cli.accounts.open_directory_linked_accounts"),
+            patch("pam_cli.accounts.open_account_category"),
             patch("pam_cli.accounts.resolve_hours", return_value=4) as self.ask_hours,
             patch(
                 "pam_cli.accounts.resolve_reason", return_value="UAT"
@@ -594,7 +594,7 @@ class SelectAccountAndAccessTests(unittest.TestCase):
     def test_prints_a_result_per_ip_then_shows_requests(self):
         # The second IP has no accounts: it's skipped, the batch carries on.
         targets = [IPTarget(ip="10.0.0.1"), IPTarget(ip="10.0.0.20")]
-        result, _, start = self._run(targets, found=["svc.app01", None])
+        result, _, start = self._run(targets, found=["svc.app01", None, None])
         self.assertTrue(result)
         self.assertEqual(start.call_count, 1)
         self.show_requests.assert_called_once()
@@ -632,7 +632,7 @@ class SelectAccountAndAccessTests(unittest.TestCase):
         with self.assertLogs("pam_cli", "WARNING") as logs:
             result, _, _ = self._run(
                 targets,
-                found=[None, "app"],
+                found=[None, None, "app"],
                 account=None,
                 outcomes=["skipped (no passkey access for this account)"],
             )
@@ -691,7 +691,7 @@ class SelectAccountAndAccessTests(unittest.TestCase):
                 self.subTest(count=len(targets)),
                 self.assertLogs("pam_cli", "WARNING") as logs,
             ):
-                result, _, _ = self._run(targets, found=[None] * len(targets))
+                result, _, _ = self._run(targets, found=[None] * 2 * len(targets))
             self.assertFalse(result)
             self.assertRegex(logs.output[-1], "No accounts found.* for 10.0.0.1")
             self.show_requests.assert_not_called()
