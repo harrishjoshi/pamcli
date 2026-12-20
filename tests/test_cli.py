@@ -174,7 +174,7 @@ class MainTests(unittest.TestCase):
         self.assertEqual(code, 0)
         load.assert_called_once_with("UAT.abc")
         self.request_access.assert_called_once_with(
-            self.page, env_config, None, None, 2, None, None, DEFAULT_TIMEOUT_MS
+            self.page, [env_config], None, None, 2, None, None, DEFAULT_TIMEOUT_MS
         )
         self.assertIn(
             "Access requested — the Chromium window shows Requests > Approved",

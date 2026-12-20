@@ -3,6 +3,7 @@
 import logging
 import re
 import sys
+from dataclasses import replace
 from typing import TypeVar
 
 from playwright.sync_api import Error as PlaywrightError
@@ -339,6 +340,30 @@ def _first_set(*values: T | None) -> T:
     return next(value for value in values if value is not None)
 
 
+def _first_given(*values: T | None) -> T | None:
+    """Return the first value that isn't None, or None if all are."""
+    return next((value for value in values if value is not None), None)
+
+
+def _with_file_defaults(
+    config: EnvironmentConfig,
+    account: str | None,
+    hours: int | None,
+    reason: str | None,
+) -> list[IPTarget]:
+    """The file's targets, each filled in from the command line, then from
+    the file's defaults, where the IP entry leaves a value unset."""
+    return [
+        replace(
+            target,
+            account=_first_given(target.account, account, config.account),
+            hours=_first_given(target.hours, hours, config.hours),
+            reason=_first_given(target.reason, reason, config.reason),
+        )
+        for target in config.targets
+    ]
+
+
 def select_account_and_access(
     page: Page,
     targets: list[IPTarget],
@@ -472,7 +497,7 @@ def _prompt_for_ips() -> list[IPTarget] | None:
 
 def request_access(
     page: Page,
-    env_config: EnvironmentConfig | None,
+    env_configs: list[EnvironmentConfig],
     ips: list[IPTarget] | None,
     account: str | None,
     hours: int | None,
@@ -482,15 +507,16 @@ def request_access(
 ) -> bool:
     """Request access to the servers from -e, -i or a prompt.
 
-    Command-line values override the environment file's defaults. Returns
+    Command-line values override each environment file's defaults. Returns
     True if anything was requested (False if a prompt was cancelled or every
     IP was skipped)."""
     targets: list[IPTarget] | None
-    if env_config:
-        targets = env_config.targets
-        hours = hours if hours is not None else env_config.hours
-        reason = reason if reason is not None else env_config.reason
-        account = account if account is not None else env_config.account
+    if env_configs:
+        targets = [
+            target
+            for config in env_configs
+            for target in _with_file_defaults(config, account, hours, reason)
+        ]
     elif ips:
         targets = ips
     else:

@@ -272,6 +272,7 @@ def build_parser() -> argparse.ArgumentParser:
         epilog=_examples(
             ("pamcli req", "asks for IPs"),
             ("pamcli req -e UAT", "every IP in UAT.json"),
+            ("pamcli req -e UAT1 UAT2", "every IP in UAT1.json and UAT2.json"),
             ("pamcli req -i 10.0.0.1", "one IP"),
         ),
         formatter_class=_HelpFormatter,
@@ -283,8 +284,9 @@ def build_parser() -> argparse.ArgumentParser:
     targets.add_argument(
         "-e",
         "--env",
+        nargs="+",
         metavar="NAME",
-        help="request each IP in the environment file NAME.json",
+        help="request each IP in the environment files NAME.json",
     )
     targets.add_argument(
         "-i",
@@ -405,9 +407,11 @@ def _run() -> int:
 
     try:
         timeout_ms = _timeout_ms()
-        # Load the environment file first, so a bad one fails before any prompts.
-        env_config: EnvironmentConfig | None = (
-            load_environment(args.env) if is_request and args.env else None
+        # Load the environment files first, so a bad one fails before any prompts.
+        env_configs: list[EnvironmentConfig] = (
+            [load_environment(label) for label in dict.fromkeys(args.env)]
+            if is_request and args.env
+            else []
         )
         url = resolve_url()
         env_password = take_env_password()
@@ -455,7 +459,7 @@ def _run() -> int:
             requested = (
                 request_access(
                     page,
-                    env_config,
+                    env_configs,
                     args.ips,
                     args.account,
                     args.hours,

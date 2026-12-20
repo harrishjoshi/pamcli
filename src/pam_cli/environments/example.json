@@ -10,6 +10,6 @@
       "account": "svc.app01",
       "access": "pass"
     },
-    { "ip": "198.51.100.12", "access": "both" }
+    { "ip": "198.51.100.12", "access": "both", "note": "Batch server" }
   ]
 }
