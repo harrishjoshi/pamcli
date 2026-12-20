@@ -62,7 +62,7 @@ pamcli req -i 10.0.0.1 -H 2   # request one IP for 2 hours
 
 | Option | What it does |
 |---|---|
-| `-e`, `--env NAME` | Request every IP in the environment file `NAME` |
+| `-e`, `--env NAME...` | Request every IP in the environment files `NAME`, e.g. `-e UAT.abc UAT.xyz` |
 | `-i`, `--ips IPs` | Request these IPs, comma-separated (not together with `-e`) |
 | `-a`, `--account NAME` | PAM account to request, e.g. `svc.app01` |
 | `-H`, `--hours N` | Session length, 1–12 hours |
@@ -116,7 +116,7 @@ The file looks like this:
   "ips": [
     "198.51.100.10",
     { "ip": "198.51.100.11", "hours": 2, "reason": "Quick check", "account": "svc.app01", "access": "pass" },
-    { "ip": "198.51.100.12", "access": "both" }
+    { "ip": "198.51.100.12", "access": "both", "note": "Batch server" }
   ]
 }
 ```
@@ -127,10 +127,13 @@ Replace the IPs with the target servers, then run `pamcli req -e UAT`.
   set its own, which always wins.
 - `"access"` can only be set on each IP, not for the whole file, and `-A`
   can't be used with `-e`.
+- `"note"` on an IP is free text for the file's readers; pamcli ignores it.
 - Command-line options replace the top-level values.
 - pamcli asks once per run for anything still unset (hours, reason).
 - To keep several projects separate, name files like `UAT.abc.json` and
-  use `-e UAT.abc`.
+  use `-e UAT.abc`. List several files to request them in one run, e.g.
+  `-e UAT.abc UAT.xyz`; each file's top-level values apply only to its
+  own IPs.
 
 ## Troubleshooting
 

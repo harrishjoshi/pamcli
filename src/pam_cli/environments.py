@@ -1,6 +1,6 @@
 """Environment files: the servers (IPs) to request together, with
 optional hours, reason and account for all or some of them, and the
-access type per IP."""
+access type and a free-text note per IP."""
 
 import importlib.resources
 import ipaddress
@@ -90,6 +90,14 @@ def _checked_access(entry: dict[str, Any], where: str) -> str | None:
     return access
 
 
+def _check_note(entry: dict[str, Any], where: str) -> None:
+    """Check an IP entry's "note": free text for the file's readers, which
+    pamcli doesn't use (JSON has no comments)."""
+    note = entry.get("note")
+    if note is not None and not isinstance(note, str):
+        raise RuntimeError(f'{where}: "note" must be a string.')
+
+
 def check_ip(value: str) -> str:
     """Return the value if it's a plain IPv4 address, else raise ValueError.
 
@@ -120,10 +128,11 @@ def _parse_ip_entry(entry: object, path: Path) -> IPTarget:
             )
         _checked_ip(ip, path)
         where = f"{path} ({ip})"
+        _check_note(entry, where)
         return IPTarget(
             ip=ip,
             access=_checked_access(entry, where),
-            **_optional_fields(entry, where, {"ip", "access"}),
+            **_optional_fields(entry, where, {"ip", "access", "note"}),
         )
     raise RuntimeError(
         f'{path}: each entry in "ips" must be a non-empty string or an object '

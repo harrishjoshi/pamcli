@@ -472,19 +472,25 @@ class RequestAccessTests(unittest.TestCase):
             targets=[IPTarget(ip="10.0.0.1")], hours=6, reason="file", account="db"
         )
         self.assertTrue(
-            request_access(MagicMock(), env, None, None, 2, None, "pass", 1000)
+            request_access(MagicMock(), [env], None, None, 2, None, "pass", 1000)
         )
         _, targets, account, hours, reason, access, _ = select.call_args.args
         self.assertEqual(
             (targets, account, hours, reason, access),
-            (env.targets, "db", 2, "file", "pass"),
+            (
+                [IPTarget(ip="10.0.0.1", hours=2, reason="file", account="db")],
+                None,
+                2,
+                None,
+                "pass",
+            ),
         )
 
     def test_ips_from_the_command_line_skip_the_prompt(self, select):
         ips = [IPTarget(ip="10.0.0.1")]
         with patch("pam_cli.accounts._prompt_for_ips") as prompt:
             self.assertTrue(
-                request_access(MagicMock(), None, ips, None, 2, "x", None, 1000)
+                request_access(MagicMock(), [], ips, None, 2, "x", None, 1000)
             )
         prompt.assert_not_called()
         self.assertIs(select.call_args.args[1], ips)
@@ -492,7 +498,7 @@ class RequestAccessTests(unittest.TestCase):
     def test_prompt_cancel_stays_logged_in(self, select):
         with patch("pam_cli.accounts._prompt_for_ips", return_value=None):
             self.assertFalse(
-                request_access(MagicMock(), None, None, None, None, None, None, 1000)
+                request_access(MagicMock(), [], None, None, None, None, None, 1000)
             )
         select.assert_not_called()
 
